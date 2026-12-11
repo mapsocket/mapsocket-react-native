@@ -1,6 +1,6 @@
 {
   "name": "@mapsocket/react-native",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "MapSocket React Native SDK: background location tracking, geofence events, trips, places and elevation (wraps the MapSocket iOS and Android SDKs).",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",

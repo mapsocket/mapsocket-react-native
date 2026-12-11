@@ -24,16 +24,14 @@ npm install @mapsocket/react-native
 yarn add @mapsocket/react-native
 ```
 
-Nothing is published to a registry yet. Until it is, install from GitHub:
-`npm install github:mapsocket/mapsocket-react-native#v0.1.0`.
-
 ### iOS
 
-The MapSocket iOS SDK isn't on CocoaPods trunk yet, so tell your `ios/Podfile` where it comes from. Put this
-inside your app target, next to `use_native_modules!`:
+Requires iOS 15 or later. The MapSocket iOS SDK is distributed from GitHub (CocoaPods trunk stopped accepting new
+pods in December 2026), so tell your `ios/Podfile` where it comes from. Put this inside your app target, next to
+`use_native_modules!`:
 
 ```ruby
-pod 'MapSocket', :git => 'https://github.com/mapsocket/mapsocket-ios.git', :tag => 'v0.1.0'
+pod 'MapSocket', :git => 'https://github.com/mapsocket/mapsocket-ios.git', :tag => '0.1.1'
 ```
 
 Then run `cd ios && pod install`.
