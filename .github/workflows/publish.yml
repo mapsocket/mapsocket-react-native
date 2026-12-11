@@ -19,7 +19,8 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - run: npm install -g npm@latest # trusted publishing needs npm 11.5.1 or later
+      - run: npm install -g npm@latest # trusted and staged publishing need a current npm
       - run: corepack enable && yarn install --immutable
       - run: yarn lint && yarn typecheck && yarn test
-      - run: npm publish --access public # "prepare" runs the bob build
+      # Staged: the version waits on npmjs.com until an owner approves it with 2FA.
+      - run: npm stage publish . --access public # "prepare" runs the bob build
