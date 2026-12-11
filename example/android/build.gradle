@@ -1,0 +1,31 @@
+buildscript {
+    ext {
+        buildToolsVersion = "37.0.0"
+        minSdkVersion = 24
+        compileSdkVersion = 37
+        targetSdkVersion = 36
+        ndkVersion = "27.1.12297006"
+        kotlinVersion = "2.2.0"
+    }
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath("com.android.tools.build:gradle")
+        classpath("com.facebook.react:react-native-gradle-plugin")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
+    }
+}
+
+apply plugin: "com.facebook.react.rootproject"
+
+// MapSocket: the Android SDK comes from JitPack (not on Maven Central yet). mavenLocal() lets you build against a
+// local checkout: `./gradlew :mapsocket:publishToMavenLocal` in mapsocket-android, then build this app with
+// -PmapsocketAndroidSdk=com.mapsocket:mapsocket-android:0.1.0
+allprojects {
+    repositories {
+        maven { url "https://jitpack.io" }
+        mavenLocal()
+    }
+}

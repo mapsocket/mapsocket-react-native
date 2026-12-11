@@ -1,0 +1,63 @@
+// MapSocket React Native: Android side. Wraps the MapSocket Android SDK (com.mapsocket.MapSocket).
+ext.MapSocketReactNative = [
+  minSdkVersion: 24,
+  compileSdkVersion: 36,
+  // The MapSocket Android SDK isn't on Maven Central yet: it comes from JitPack (built from the GitHub tag).
+  // Override with -PmapsocketAndroidSdk=<group:artifact:version> (or in gradle.properties), e.g.
+  // com.mapsocket:mapsocket-android:0.1.0 after `./gradlew :mapsocket:publishToMavenLocal` in mapsocket-android.
+  mapsocketAndroidSdk: "com.github.mapsocket:mapsocket-android:v0.1.0"
+]
+
+ext.getExtOrDefault = { prop ->
+  if (rootProject.ext.has(prop)) {
+    return rootProject.ext.get(prop)
+  }
+  if (rootProject.hasProperty(prop)) {
+    return rootProject.property(prop)
+  }
+  return MapSocketReactNative[prop]
+}
+
+def isNewArchitectureEnabled() {
+  return rootProject.hasProperty("newArchEnabled") && rootProject.getProperty("newArchEnabled") == "true"
+}
+
+apply plugin: "com.android.library"
+
+if (project.extensions.findByName("kotlin") == null) {
+  apply plugin: "kotlin-android"
+}
+
+apply plugin: "com.facebook.react"
+
+repositories {
+  google()
+  mavenCentral()
+  maven { url "https://jitpack.io" }
+  mavenLocal()
+}
+
+android {
+  namespace "com.mapsocket.reactnative"
+
+  compileSdkVersion getExtOrDefault("compileSdkVersion")
+
+  defaultConfig {
+    minSdkVersion getExtOrDefault("minSdkVersion")
+    buildConfigField "boolean", "IS_NEW_ARCHITECTURE_ENABLED", isNewArchitectureEnabled().toString()
+  }
+
+  buildFeatures {
+    buildConfig true
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+}
+
+dependencies {
+  implementation "com.facebook.react:react-android"
+  implementation getExtOrDefault("mapsocketAndroidSdk")
+}

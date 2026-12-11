@@ -1,0 +1,257 @@
+# MapSocket React Native SDK
+
+Location tracking, geofence events, trips, places and elevation for React Native apps, on the
+[MapSocket API](https://mapsocket.com/docs/api/).
+
+This package is a thin TypeScript layer over the native MapSocket SDKs. The native SDKs handle the tracking itself:
+
+- iOS: [`mapsocket-ios`](https://github.com/mapsocket/mapsocket-ios) (CoreLocation, significant-change service, offline queue)
+- Android: [`mapsocket-android`](https://github.com/mapsocket/mapsocket-android) (fused location, foreground service, boot resume, offline queue)
+
+Features:
+
+- Background tracking with battery-aware presets: `efficient`, `responsive`, `continuous`
+- Geofence, place, country/state and trip events through `MapSocket.on('events', …)`
+- `trackOnce`, `getContext`, `searchPlaces`, `getElevation`, trips
+- One error type, `MapSocketError { status, code, message, retryAfter? }`
+- New Architecture (TurboModule) with an Old Architecture fallback. React Native 0.76+
+
+## Install
+
+```sh
+npm install @mapsocket/react-native
+# or
+yarn add @mapsocket/react-native
+```
+
+Nothing is published to a registry yet. Until it is, install from GitHub:
+`npm install github:mapsocket/mapsocket-react-native#v0.1.0`.
+
+### iOS
+
+The MapSocket iOS SDK isn't on CocoaPods trunk yet, so tell your `ios/Podfile` where it comes from. Put this
+inside your app target, next to `use_native_modules!`:
+
+```ruby
+pod 'MapSocket', :git => 'https://github.com/mapsocket/mapsocket-ios.git', :tag => 'v0.1.0'
+```
+
+Then run `cd ios && pod install`.
+
+Add these keys to `ios/<YourApp>/Info.plist`:
+
+| Key | Why |
+|---|---|
+| `NSLocationWhenInUseUsageDescription` | Shown when asking for location while the app is in use. Required. |
+| `NSLocationAlwaysAndWhenInUseUsageDescription` | Shown when asking for Always (background) access. Required for background tracking. |
+| `UIBackgroundModes` → `location` | Lets `responsive` and `continuous` keep tracking in the background (Xcode: Signing & Capabilities → Background Modes → Location updates). |
+
+```xml
+<key>NSLocationWhenInUseUsageDescription</key>
+<string>We use your location to tell you when you arrive at a store.</string>
+<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+<string>We use your location in the background to tell you when you arrive at a store.</string>
+<key>UIBackgroundModes</key>
+<array>
+  <string>location</string>
+</array>
+```
+
+### Android
+
+The MapSocket Android SDK isn't on Maven Central yet. It is consumed through [JitPack](https://jitpack.io), built
+from the GitHub tag (`com.github.mapsocket:mapsocket-android:v0.1.0`). Add the JitPack repository to your app's
+`android/build.gradle`:
+
+```groovy
+allprojects {
+    repositories {
+        maven { url "https://jitpack.io" }
+    }
+}
+```
+
+If your project declares repositories in `android/settings.gradle` (`dependencyResolutionManagement`), add
+`maven { url "https://jitpack.io" }` there instead.
+
+To use a different build of the Android SDK, for example a local one published with
+`./gradlew :mapsocket:publishToMavenLocal`, set it in `android/gradle.properties` and add `mavenLocal()` to the
+repositories:
+
+```properties
+mapsocketAndroidSdk=com.mapsocket:mapsocket-android:0.1.0
+```
+
+**Permissions.** The SDK's manifest already declares `INTERNET`, `ACCESS_FINE_LOCATION`,
+`ACCESS_COARSE_LOCATION`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION`. Add
+these two to `android/app/src/main/AndroidManifest.xml` when you need them:
+
+```xml
+<!-- Tracking while the app is in the background or closed. Google Play reviews this permission. -->
+<uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+<!-- Shows the continuous preset's foreground-service notification on Android 13+. -->
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+```
+
+Expo: this package has native code, so it needs a development build (`npx expo prebuild`). It doesn't run in Expo Go.
+
+## Quick start
+
+Use your **publishable** key (`pk_live_…`). Secret keys (`sk_…`) are refused in JavaScript before anything reaches
+native code: `initialize` rejects with `secret_key_not_allowed` ("Secret keys must never ship in apps; use a
+publishable key (pk_live_…)").
+
+```tsx
+import { useEffect } from 'react';
+import { MapSocket, MapSocketError } from '@mapsocket/react-native';
+
+export default function App() {
+  useEffect(() => {
+    // Call this on every launch: it also resumes tracking that was on when the app last ran.
+    MapSocket.initialize('pk_live_example').then(() =>
+      MapSocket.setUserId('courier-118') // required before tracking; persisted
+    );
+
+    const offEvents = MapSocket.on('events', ({ events, user }) => {
+      for (const event of events) {
+        if (event.type === 'user.entered_geofence') {
+          console.log('Entered', event.geofence?.externalId);
+        }
+      }
+    });
+    const offLocation = MapSocket.on('location', (update) =>
+      console.log(update.status, update.location.latitude, update.location.longitude)
+    );
+    const offError = MapSocket.on('error', (error) => console.warn(error.code, error.message));
+
+    return () => {
+      offEvents();
+      offLocation();
+      offError();
+    };
+  }, []);
+
+  // …
+}
+```
+
+```ts
+await MapSocket.setDescription('Courier 118');
+await MapSocket.setMetadata({ vehicle: 'bike', shift: 2 });
+
+const status = await MapSocket.requestPermissions(true); // 'foreground' | 'background' | 'denied' | …
+
+// One location now (one POST /v1/track)
+const result = await MapSocket.trackOnce();
+console.log(result.events, result.geofences, result.place, result.country);
+
+// Background tracking (persisted: resumes after an app restart, as far as the OS allows)
+await MapSocket.startTracking('responsive');
+await MapSocket.isTracking(); // true
+await MapSocket.stopTracking();
+
+// Custom options: start from a preset and override fields, or give desiredIntervalSeconds
+await MapSocket.startTracking({ preset: 'continuous', notificationTitle: 'Delivering your order' });
+await MapSocket.startTracking({ desiredIntervalSeconds: 300, distanceFilterMeters: 100, desiredAccuracy: 'medium' });
+
+// Context, places, elevation
+const context = await MapSocket.getContext(35.6812, 139.7671);
+const places = await MapSocket.searchPlaces(35.6812, 139.7671, { radius: 500, limit: 5 });
+const elevation = await MapSocket.getElevation([{ latitude: 35.3606, longitude: 138.7274 }], 'm');
+
+// Trips
+const { trip } = await MapSocket.startTrip({
+  externalId: 'order-7',
+  destinationGeofenceTag: 'store',
+  destinationGeofenceExternalId: '42',
+  mode: 'car',
+});
+await MapSocket.updateTrip({ status: 'arrived' });
+await MapSocket.completeTrip(); // or cancelTrip(); both default to the active trip
+
+// Errors
+try {
+  await MapSocket.trackOnce();
+} catch (e) {
+  const error = e as MapSocketError;
+  console.log(error.status, error.code, error.message, error.retryAfter);
+}
+```
+
+## API
+
+| Call | Returns |
+|---|---|
+| `initialize(publishableKey, { baseUrl?, logLevel?, timeoutMs? })` | `Promise<void>` |
+| `setUserId(id \| null)` / `getUserId()` | `Promise<void>` / `Promise<string \| null>` |
+| `setDescription(text \| null)` / `setMetadata(object \| null)` | `Promise<void>` |
+| `requestPermissions(background)` / `getPermissionStatus()` | `Promise<'notDetermined' \| 'restricted' \| 'denied' \| 'foreground' \| 'background'>` |
+| `trackOnce()` | `Promise<TrackResult>` (`user`, `events`, `geofences`, `place`, `country`, `state`) |
+| `startTracking(preset \| options)` / `stopTracking()` / `isTracking()` | `Promise<void>` / `Promise<void>` / `Promise<boolean>` |
+| `on('events' \| 'location' \| 'error', listener)` | an unsubscribe function |
+| `getContext(lat, lng)` | `Promise<ContextResult>` |
+| `searchPlaces(lat, lng, { radius?, limit?, chains?, categories? })` | `Promise<Place[]>` |
+| `getElevation(points, units = 'm')` | `Promise<ElevationResult>` |
+| `startTrip(options)` / `updateTrip(update, tripId?)` / `completeTrip(tripId?)` / `cancelTrip(tripId?)` | `Promise<TripResult>` |
+| `getActiveTripId()` | `Promise<string \| null>` |
+
+Every call rejects with a `MapSocketError`. `status` is the HTTP status, or 0 for errors raised on the device:
+`secret_key_not_allowed`, `invalid_key`, `not_initialized`, `missing_user_id`, `permission_denied`,
+`location_unavailable`, `location_skipped`, `network_error`, `invalid_request`, `not_linked` (the native module
+isn't installed). The native SDKs retry 429 `rate_limited`, 502/503/504 and network errors themselves.
+
+Event types are strings such as `user.entered_geofence`, `user.exited_geofence`, `user.dwelled_in_geofence`,
+`user.entered_place`, `user.entered_region_country`, `user.approaching_trip_destination`,
+`user.arrived_at_trip_destination`. New types the API adds later arrive as plain strings.
+
+### Presets
+
+| Preset | iOS | Android |
+|---|---|---|
+| `efficient` | Significant-change service (~500 m / ~15 min); survives termination | ~every 15 min, balanced power |
+| `responsive` | ~every 2.5 min while moving, quiet while stationary | same |
+| `continuous` | ~every 30 s at GPS accuracy | ~every 30 s, in a foreground service with a notification |
+
+Platform-only fields in custom options: `useSignificantLocationChanges` (iOS); `foregroundService`,
+`notificationTitle`, `notificationText` (Android). The other platform ignores them.
+
+### Platform differences
+
+- **User-Agent.** iOS requests are sent as `mapsocket-react-native/0.1.0`. The Android SDK 0.1.0 has no user-agent
+  option, so Android requests go out as `mapsocket-android/0.1.0`.
+- **Permission status.** Android can't tell "not asked yet" from "denied": both report `denied`. On Android 11+
+  asking for background location opens the system settings page, and the promise resolves when the user returns.
+- **Background events.** While the JS runtime isn't running (the app was killed and the OS woke it for a location),
+  the native SDKs keep tracking and sending, but `on(...)` listeners only receive what happens while JS is alive.
+  Use MapSocket webhooks for server-side delivery.
+
+## Example app
+
+[`example/`](example/) is a minimal app that initializes the SDK, asks for permissions, tracks once, starts and
+stops tracking and shows events. Put your publishable key in `example/src/App.tsx`, then:
+
+```sh
+yarn
+yarn example ios       # MAPSOCKET_IOS_PATH=/path/to/mapsocket-ios to use a local iOS SDK checkout
+yarn example android
+```
+
+## Development
+
+```sh
+yarn            # install
+yarn lint
+yarn typecheck
+yarn test       # jest, with the native module mocked
+yarn prepare    # builder-bob build into lib/
+```
+
+## Links
+
+- API reference: https://mapsocket.com/docs/api/
+- iOS SDK: https://github.com/mapsocket/mapsocket-ios
+- Android SDK: https://github.com/mapsocket/mapsocket-android
+
+## License
+
+MIT, see [LICENSE](LICENSE).
