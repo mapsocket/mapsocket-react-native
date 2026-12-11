@@ -17,12 +17,12 @@ end
 target 'ReactNativeExample' do
   config = use_native_modules!
 
-  # The MapSocket iOS SDK isn't on CocoaPods trunk yet: take it from GitHub.
+  # The MapSocket iOS SDK comes from GitHub (CocoaPods trunk is read-only).
   # MAPSOCKET_IOS_PATH=/path/to/mapsocket-ios pod install  uses a local checkout instead.
   if ENV['MAPSOCKET_IOS_PATH']
     pod 'MapSocket', :path => ENV['MAPSOCKET_IOS_PATH']
   else
-    pod 'MapSocket', :git => 'https://github.com/mapsocket/mapsocket-ios.git', :tag => 'v0.1.0'
+    pod 'MapSocket', :git => 'https://github.com/mapsocket/mapsocket-ios.git', :tag => '0.1.1'
   end
 
   use_react_native!(

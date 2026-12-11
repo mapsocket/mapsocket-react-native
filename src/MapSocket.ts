@@ -31,7 +31,7 @@ import type {
 } from './types';
 
 /** SDK version, sent as `User-Agent: mapsocket-react-native/<version>` where the native SDK allows it. */
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 export const USER_AGENT = `mapsocket-react-native/${VERSION}`;
 
 /** Native event names (internal). */

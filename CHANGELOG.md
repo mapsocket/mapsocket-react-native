@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 (2026-12-11)
+
+- Uses the MapSocket iOS SDK 0.1.1, which needs iOS 15 or later. Install it from GitHub with `:tag => '0.1.1'`;
+  CocoaPods trunk no longer accepts new pods.
+
 ## 0.1.0 (2026-12-11)
 
 First release.
