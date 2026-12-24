@@ -70,7 +70,7 @@ class RNMapSocketModule(reactContext: ReactApplicationContext) :
         ?.let { name -> LogLevel.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } }
         ?: defaults.logLevel,
       timeoutMillis = if (o.has("timeoutMs")) o.getDouble("timeoutMs").toInt() else defaults.timeoutMillis,
-      // `userAgent` is not configurable in the Android SDK 0.1.0: requests go out as mapsocket-android/<version>.
+      // `userAgent` is not configurable in the Android SDK 0.1.1: requests go out as mapsocket-android/<version>.
     )
     MapSocket.initialize(reactApplicationContext, publishableKey, options)
     promise.resolve(null)

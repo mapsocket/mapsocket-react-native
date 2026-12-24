@@ -22,7 +22,7 @@ target 'ReactNativeExample' do
   if ENV['MAPSOCKET_IOS_PATH']
     pod 'MapSocket', :path => ENV['MAPSOCKET_IOS_PATH']
   else
-    pod 'MapSocket', :git => 'https://github.com/mapsocket/mapsocket-ios.git', :tag => '0.1.1'
+    pod 'MapSocket', :git => 'https://github.com/mapsocket/mapsocket-ios.git', :tag => '0.1.2'
   end
 
   use_react_native!(
