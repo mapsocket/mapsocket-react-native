@@ -31,7 +31,7 @@ pods in December 2026), so tell your `ios/Podfile` where it comes from. Put this
 `use_native_modules!`:
 
 ```ruby
-pod 'MapSocket', :git => 'https://github.com/mapsocket/mapsocket-ios.git', :tag => '0.1.1'
+pod 'MapSocket', :git => 'https://github.com/mapsocket/mapsocket-ios.git', :tag => '0.1.2'
 ```
 
 Then run `cd ios && pod install`.
@@ -58,7 +58,7 @@ Add these keys to `ios/<YourApp>/Info.plist`:
 ### Android
 
 The MapSocket Android SDK isn't on Maven Central yet. It is consumed through [JitPack](https://jitpack.io), built
-from the GitHub tag (`com.github.mapsocket:mapsocket-android:v0.1.0`). Add the JitPack repository to your app's
+from the GitHub tag (`com.github.mapsocket:mapsocket-android:v0.1.1`). Add the JitPack repository to your app's
 `android/build.gradle`:
 
 ```groovy
@@ -77,7 +77,7 @@ To use a different build of the Android SDK, for example a local one published w
 repositories:
 
 ```properties
-mapsocketAndroidSdk=com.mapsocket:mapsocket-android:0.1.0
+mapsocketAndroidSdk=com.mapsocket:mapsocket-android:0.1.1
 ```
 
 **Permissions.** The SDK's manifest already declares `INTERNET`, `ACCESS_FINE_LOCATION`,
@@ -215,8 +215,8 @@ Platform-only fields in custom options: `useSignificantLocationChanges` (iOS); `
 
 ### Platform differences
 
-- **User-Agent.** iOS requests are sent as `mapsocket-react-native/0.1.0`. The Android SDK 0.1.0 has no user-agent
-  option, so Android requests go out as `mapsocket-android/0.1.0`.
+- **User-Agent.** iOS requests are sent as `mapsocket-react-native/0.1.2`. The Android SDK 0.1.1 has no user-agent
+  option, so Android requests go out as `mapsocket-android/0.1.1`.
 - **Permission status.** Android can't tell "not asked yet" from "denied": both report `denied`. On Android 11+
   asking for background location opens the system settings page, and the promise resolves when the user returns.
 - **Background events.** While the JS runtime isn't running (the app was killed and the OS woke it for a location),
@@ -230,16 +230,15 @@ call carries `latitude`, `longitude`, `accuracy`, `recordedAt`, `stopped` (stati
 state), `mocked` (the OS's mock / simulated-location flag), `deviceType`, `deviceOS`, `deviceMake`, `deviceModel`, a
 per-install `deviceId`, and your `description` and `metadata`.
 
-Newer native SDKs (iOS after 0.1.1, Android after 0.1.0) also send these device-reported fields:
+The native SDKs this package uses by default (iOS 0.1.2, Android 0.1.1) also send these device-reported fields:
 
 - `speed` (m/s) and `course` (degrees, 0–360) from the fix, left out when the OS reports them as unknown;
 - `emulator`: the iOS Simulator, or an Android emulator detected from `Build` fingerprint/model/hardware checks;
 - `rooted`: a best-effort jailbreak / root check.
 
 They only add to MapSocket's server-side fraud score. Nothing on the device is blocked or changes because of them,
-and they need no extra permissions. This package needs no change to send them. Once those native releases are out,
-raise the iOS SDK tag in your Podfile (the pod dependency is `~> 0.1.1`) and set `mapsocketAndroidSdk` (see
-[Android](#android)) to the newer Android SDK.
+and they need no extra permissions. Apps that pin older native SDKs (a Podfile tag before `0.1.2`, or
+`mapsocketAndroidSdk` before v0.1.1) don't send them.
 
 ## Example app
 

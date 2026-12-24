@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (2026-12-24)
 
-- README: lists the fields every track call sends, including the device-reported `speed`, `course`, `emulator` and
-  `rooted` that the next native MapSocket SDK releases add for the fraud score. The native SDKs build the track body
-  (in the background too), so this package needs no code change. It still pins iOS SDK 0.1.1 and Android SDK 0.1.0.
-  Apps get the fields by raising the Podfile tag and `mapsocketAndroidSdk` once those native releases are out.
+- Uses the MapSocket iOS SDK 0.1.2 (`:tag => '0.1.2'`; the pod dependency is now `~> 0.1.2`) and the MapSocket
+  Android SDK 0.1.1 (`com.github.mapsocket:mapsocket-android:v0.1.1`). Track calls now also send the device-reported
+  `speed`, `course`, `emulator` and `rooted` fields for MapSocket's fraud score. The native SDKs build the track body
+  (in the background too), so this package has no code change for them.
+- README: lists the fields every track call sends.
+- 0.1.1 was never published to npm; this release includes its changes.
 
 ## 0.1.1 (2026-12-11)
 
