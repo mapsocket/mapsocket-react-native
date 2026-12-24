@@ -223,6 +223,24 @@ Platform-only fields in custom options: `useSignificantLocationChanges` (iOS); `
   the native SDKs keep tracking and sending, but `on(...)` listeners only receive what happens while JS is alive.
   Use MapSocket webhooks for server-side delivery.
 
+### What gets sent with each location
+
+The native SDKs build every `POST /v1/track` call, including the background ones sent while JS isn't running. Each
+call carries `latitude`, `longitude`, `accuracy`, `recordedAt`, `stopped` (stationary detection), `foreground` (app
+state), `mocked` (the OS's mock / simulated-location flag), `deviceType`, `deviceOS`, `deviceMake`, `deviceModel`, a
+per-install `deviceId`, and your `description` and `metadata`.
+
+Newer native SDKs (iOS after 0.1.1, Android after 0.1.0) also send these device-reported fields:
+
+- `speed` (m/s) and `course` (degrees, 0–360) from the fix, left out when the OS reports them as unknown;
+- `emulator`: the iOS Simulator, or an Android emulator detected from `Build` fingerprint/model/hardware checks;
+- `rooted`: a best-effort jailbreak / root check.
+
+They only add to MapSocket's server-side fraud score. Nothing on the device is blocked or changes because of them,
+and they need no extra permissions. This package needs no change to send them. Once those native releases are out,
+raise the iOS SDK tag in your Podfile (the pod dependency is `~> 0.1.1`) and set `mapsocketAndroidSdk` (see
+[Android](#android)) to the newer Android SDK.
+
 ## Example app
 
 [`example/`](example/) is a minimal app that initializes the SDK, asks for permissions, tracks once, starts and
