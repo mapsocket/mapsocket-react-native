@@ -1,12 +1,14 @@
 package com.mapsocket.reactnative
 
 import com.mapsocket.Coordinate
+import com.mapsocket.DeviceAttestation
 import com.mapsocket.GeofenceRef
 import com.mapsocket.LocationUpdate
 import com.mapsocket.MapSocketError
 import com.mapsocket.PlaceRef
 import com.mapsocket.RegionRef
 import com.mapsocket.TrackedUser
+import com.mapsocket.UserFraud
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -65,8 +67,25 @@ internal object JsonOut {
     .put("country", region(u.country))
     .put("state", region(u.state))
     .put("metadata", JSONObject(u.metadata))
+    .put("recordedAt", orNull(u.recordedAt))
     .put("lastSeenAt", orNull(u.lastSeenAt))
     .put("updatedAt", orNull(u.updatedAt))
+    .put("fraud", fraud(u.fraud))
+
+  /** `user.fraud` as the API sends it to a publishable key: `passed` and `device` (the same shape iOS sends). */
+  fun fraud(f: UserFraud?): Any = f?.let {
+    JSONObject()
+      .put("passed", orNull(it.passed))
+      .put("device", device(it.device))
+  } ?: JSONObject.NULL
+
+  fun device(d: DeviceAttestation?): Any = d?.let {
+    JSONObject()
+      .put("platform", it.platform)
+      .put("verdict", it.verdict.value)
+      .put("attestedAt", orNull(it.attestedAt))
+      .put("expiresAt", orNull(it.expiresAt))
+  } ?: JSONObject.NULL
 
   fun locationUpdate(u: LocationUpdate): JSONObject = JSONObject()
     .put(

@@ -4,8 +4,8 @@ ext.MapSocketReactNative = [
   compileSdkVersion: 36,
   // The MapSocket Android SDK isn't on Maven Central yet: it comes from JitPack (built from the GitHub tag).
   // Override with -PmapsocketAndroidSdk=<group:artifact:version> (or in gradle.properties), e.g.
-  // com.mapsocket:mapsocket-android:0.1.1 after `./gradlew :mapsocket:publishToMavenLocal` in mapsocket-android.
-  mapsocketAndroidSdk: "com.github.mapsocket:mapsocket-android:v0.1.1"
+  // com.mapsocket:mapsocket-android:0.2.0 after `./gradlew :mapsocket:publishToMavenLocal` in mapsocket-android.
+  mapsocketAndroidSdk: "com.github.mapsocket:mapsocket-android:v0.2.0"
 ]
 
 ext.getExtOrDefault = { prop ->
