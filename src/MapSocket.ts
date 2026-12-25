@@ -241,6 +241,8 @@ export const MapSocket = {
   /**
    * Sets the publishable key and options, and resumes tracking if it was on when the app last ran.
    * Rejects `secret_key_not_allowed` for an `sk_` key (checked in JS, before anything reaches native code).
+   * With `options.attestation`, the native SDK also starts device attestation (App Attest / Play Integrity) in the
+   * background; see `MapSocketOptions.attestation` for the setup it needs.
    */
   async initialize(
     publishableKey: string,
@@ -280,10 +282,27 @@ export const MapSocket = {
     ) {
       throw invalid('timeoutMs must be a positive number.');
     }
+    if (
+      options.attestation !== undefined &&
+      typeof options.attestation !== 'boolean'
+    ) {
+      throw invalid('attestation must be true or false.');
+    }
+    if (
+      options.cloudProjectNumber !== undefined &&
+      (!Number.isSafeInteger(options.cloudProjectNumber) ||
+        options.cloudProjectNumber <= 0)
+    ) {
+      throw invalid(
+        'cloudProjectNumber must be a positive Google Cloud project number.'
+      );
+    }
     const nativeOptions = compact({
       baseUrl: options.baseUrl?.replace(/\/+$/, ''),
       logLevel: options.logLevel,
       timeoutMs: options.timeoutMs,
+      attestation: options.attestation,
+      cloudProjectNumber: options.cloudProjectNumber,
       userAgent: USER_AGENT,
     });
     await call((n) => n.initializeSdk(key, JSON.stringify(nativeOptions)));

@@ -13,6 +13,7 @@ Features:
 - Background tracking with battery-aware presets: `efficient`, `responsive`, `continuous`
 - Geofence, place, country/state and trip events through `MapSocket.on('events', …)`
 - `trackOnce`, `getContext`, `searchPlaces`, `getElevation`, trips
+- Optional device attestation (App Attest on iOS, Play Integrity on Android) for MapSocket's fraud checks
 - One error type, `MapSocketError { status, code, message, retryAfter? }`
 - New Architecture (TurboModule) with an Old Architecture fallback. React Native 0.76+
 
@@ -31,7 +32,7 @@ pods in December 2026), so tell your `ios/Podfile` where it comes from. Put this
 `use_native_modules!`:
 
 ```ruby
-pod 'MapSocket', :git => 'https://github.com/mapsocket/mapsocket-ios.git', :tag => '0.1.2'
+pod 'MapSocket', :git => 'https://github.com/mapsocket/mapsocket-ios.git', :tag => '0.2.0'
 ```
 
 Then run `cd ios && pod install`.
@@ -58,7 +59,7 @@ Add these keys to `ios/<YourApp>/Info.plist`:
 ### Android
 
 The MapSocket Android SDK isn't on Maven Central yet. It is consumed through [JitPack](https://jitpack.io), built
-from the GitHub tag (`com.github.mapsocket:mapsocket-android:v0.1.1`). Add the JitPack repository to your app's
+from the GitHub tag (`com.github.mapsocket:mapsocket-android:v0.2.0`). Add the JitPack repository to your app's
 `android/build.gradle`:
 
 ```groovy
@@ -77,8 +78,11 @@ To use a different build of the Android SDK, for example a local one published w
 repositories:
 
 ```properties
-mapsocketAndroidSdk=com.mapsocket:mapsocket-android:0.1.1
+mapsocketAndroidSdk=com.mapsocket:mapsocket-android:0.2.0
 ```
+
+This package needs Android SDK 0.2.0 or later (for the `attestation` options and `user.fraud`); older builds don't
+compile with it.
 
 **Permissions.** The SDK's manifest already declares `INTERNET`, `ACCESS_FINE_LOCATION`,
 `ACCESS_COARSE_LOCATION`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION`. Add
@@ -180,7 +184,7 @@ try {
 
 | Call | Returns |
 |---|---|
-| `initialize(publishableKey, { baseUrl?, logLevel?, timeoutMs? })` | `Promise<void>` |
+| `initialize(publishableKey, { baseUrl?, logLevel?, timeoutMs?, attestation?, cloudProjectNumber? })` | `Promise<void>` |
 | `setUserId(id \| null)` / `getUserId()` | `Promise<void>` / `Promise<string \| null>` |
 | `setDescription(text \| null)` / `setMetadata(object \| null)` | `Promise<void>` |
 | `requestPermissions(background)` / `getPermissionStatus()` | `Promise<'notDetermined' \| 'restricted' \| 'denied' \| 'foreground' \| 'background'>` |
@@ -215,8 +219,8 @@ Platform-only fields in custom options: `useSignificantLocationChanges` (iOS); `
 
 ### Platform differences
 
-- **User-Agent.** iOS requests are sent as `mapsocket-react-native/0.1.2`. The Android SDK 0.1.1 has no user-agent
-  option, so Android requests go out as `mapsocket-android/0.1.1`.
+- **User-Agent.** iOS requests are sent as `mapsocket-react-native/<version>`. The Android SDK has no user-agent
+  option, so Android requests go out as `mapsocket-android/<version>`.
 - **Permission status.** Android can't tell "not asked yet" from "denied": both report `denied`. On Android 11+
   asking for background location opens the system settings page, and the promise resolves when the user returns.
 - **Background events.** While the JS runtime isn't running (the app was killed and the OS woke it for a location),
@@ -230,15 +234,67 @@ call carries `latitude`, `longitude`, `accuracy`, `recordedAt`, `stopped` (stati
 state), `mocked` (the OS's mock / simulated-location flag), `deviceType`, `deviceOS`, `deviceMake`, `deviceModel`, a
 per-install `deviceId`, and your `description` and `metadata`.
 
-The native SDKs this package uses by default (iOS 0.1.2, Android 0.1.1) also send these device-reported fields:
+The native SDKs this package uses by default (iOS 0.2.0, Android 0.2.0) also send these device-reported fields:
 
 - `speed` (m/s) and `course` (degrees, 0–360) from the fix, left out when the OS reports them as unknown;
 - `emulator`: the iOS Simulator, or an Android emulator detected from `Build` fingerprint/model/hardware checks;
-- `rooted`: a best-effort jailbreak / root check.
+- `rooted`: a best-effort jailbreak / root check;
+- `timeZone`: the device's IANA time zone (e.g. `Europe/Lisbon`), which the server compares with the location for
+  its time-zone mismatch check. The native SDKs send it on every call; there is no option for it.
 
 They only add to MapSocket's server-side fraud score. Nothing on the device is blocked or changes because of them,
-and they need no extra permissions. Apps that pin older native SDKs (a Podfile tag before `0.1.2`, or
-`mapsocketAndroidSdk` before v0.1.1) don't send them.
+and they need no extra permissions. `speed`, `course`, `emulator` and `rooted` came with iOS 0.1.2 and Android
+0.1.1, `timeZone` with iOS 0.2.0 and Android 0.2.0.
+
+### Device attestation
+
+Off by default. With `attestation: true`, the native SDKs prove to MapSocket that track calls come from your genuine
+app on a real device: Apple's App Attest on iOS, Google Play Integrity on Android. The verdict feeds MapSocket's fraud
+checks. It needs a paid plan.
+
+```ts
+await MapSocket.initialize('pk_live_example', { attestation: true });
+
+// Android app distributed only outside Google Play: also pass its Google Cloud project number.
+await MapSocket.initialize('pk_live_example', {
+  attestation: true,
+  cloudProjectNumber: 123456789012,
+});
+```
+
+Set up, once:
+
+- **iOS:** in Xcode, Signing & Capabilities → + Capability → **App Attest** (entitlement
+  `com.apple.developer.devicecheck.appattest-environment`). In the MapSocket dashboard, set your **Team ID** and
+  **bundle ID** under the fraud checks' device attestation setup.
+- **Android:** in the Google Play Console, link a Google Cloud project to the app for the Play Integrity API (Protected
+  with Play → Play Integrity API → Link Cloud project). Create a service account in that project and download a JSON
+  key. In the MapSocket dashboard, turn on device integrity checks and set the **package name** and the **service
+  account key**. `cloudProjectNumber` is only for apps not on Google Play. Needs Android 7.0 (API 24) or later; read
+  Google's Play Integrity terms before turning it on. The native SDK's README has the details.
+
+What happens:
+
+- The native SDK attests at start-up (once a user id is set) and again shortly before the verdict expires, with
+  backoff after errors. It runs in the background: track calls never wait for it.
+- It is skipped silently where it can't run: the iOS Simulator, Macs, Android devices and emulators without the Play
+  Store, Android below 7.0.
+- No new permissions or Info.plist keys.
+
+The verdict comes back on track results as `user.fraud.device`:
+
+```ts
+const { user } = await MapSocket.trackOnce();
+user?.fraud?.device?.verdict; // 'passed' | 'failed' | 'unknown'
+user?.fraud?.device?.expiresAt; // ISO-8601
+```
+
+With the publishable key the app uses, `user.fraud` holds only `passed` and `device`; the score, signals and block
+state are for your server (secret key, webhooks). Both fields may be missing. Like the device fields above, the
+verdict only feeds MapSocket's server-side checks; the SDK doesn't change anything on the device because of it.
+
+`user.recordedAt` is the stored location's own time (the `recordedAt` it was sent with); `user.lastSeenAt` is when
+MapSocket received it, by the server's clock.
 
 ## Example app
 

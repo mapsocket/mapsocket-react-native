@@ -72,6 +72,9 @@ public final class MapSocketRNImpl: NSObject {
             if let level = input.logLevel { options.logLevel = Self.logLevel(level) }
             if let ms = input.timeoutMs, ms > 0 { options.timeout = ms / 1000 }
             options.userAgent = input.userAgent
+            // App Attest; skipped silently by the iOS SDK where unsupported (Simulator, Mac). `cloudProjectNumber`
+            // is Android-only and not decoded here.
+            options.attestation = input.attestation ?? false
             try MapSocket.initialize(publishableKey: publishableKey, options: options)
             resolve(nil)
         }
@@ -405,6 +408,7 @@ public final class MapSocketRNImpl: NSObject {
         let logLevel: String?
         let timeoutMs: Double?
         let userAgent: String?
+        let attestation: Bool?
     }
 
     private struct TrackingInput: Decodable {

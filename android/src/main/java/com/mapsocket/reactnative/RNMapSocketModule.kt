@@ -70,7 +70,10 @@ class RNMapSocketModule(reactContext: ReactApplicationContext) :
         ?.let { name -> LogLevel.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } }
         ?: defaults.logLevel,
       timeoutMillis = if (o.has("timeoutMs")) o.getDouble("timeoutMs").toInt() else defaults.timeoutMillis,
-      // `userAgent` is not configurable in the Android SDK 0.1.1: requests go out as mapsocket-android/<version>.
+      // Play Integrity; the Android SDK skips it on API < 24 and where Play Integrity can't run.
+      attestation = o.optBoolean("attestation", defaults.attestation),
+      cloudProjectNumber = if (o.has("cloudProjectNumber")) o.getLong("cloudProjectNumber") else defaults.cloudProjectNumber,
+      // `userAgent` is not configurable in the Android SDK 0.2.0: requests go out as mapsocket-android/<version>.
     )
     MapSocket.initialize(reactApplicationContext, publishableKey, options)
     promise.resolve(null)

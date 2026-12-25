@@ -139,6 +139,36 @@ describe('initialize', () => {
     expect(mockNative.initializeSdk).not.toHaveBeenCalled();
   });
 
+  it('passes attestation and cloudProjectNumber through, off unless set', async () => {
+    await MapSocket.initialize('pk_live_example', {
+      attestation: true,
+      cloudProjectNumber: 123456789012,
+    });
+    expect(JSON.parse(mockNative.initializeSdk.mock.calls[0][1])).toEqual({
+      attestation: true,
+      cloudProjectNumber: 123456789012,
+      userAgent: USER_AGENT,
+    });
+
+    await MapSocket.initialize('pk_live_example', { attestation: false });
+    expect(JSON.parse(mockNative.initializeSdk.mock.calls[1][1])).toEqual({
+      attestation: false,
+      userAgent: USER_AGENT,
+    });
+  });
+
+  it('validates the attestation options', async () => {
+    await expect(
+      MapSocket.initialize('pk_live_example', { attestation: 'yes' as any })
+    ).rejects.toMatchObject({ code: 'invalid_request' });
+    for (const cloudProjectNumber of [0, -1, 1.5, NaN, 2 ** 60]) {
+      await expect(
+        MapSocket.initialize('pk_live_example', { cloudProjectNumber })
+      ).rejects.toMatchObject({ code: 'invalid_request' });
+    }
+    expect(mockNative.initializeSdk).not.toHaveBeenCalled();
+  });
+
   it('maps a native rejection to MapSocketError', async () => {
     mockNative.initializeSdk.mockRejectedValue(
       nativeError('invalid_key', 'Bad key', { status: 0, code: 'invalid_key' })
@@ -231,6 +261,50 @@ describe('tracking', () => {
     expect(r.events[0]!.type).toBe('user.entered_geofence');
     expect(r.country?.code).toBe('JP');
     expect(r.place).toBeNull();
+  });
+
+  it('trackOnce returns user.fraud.device and recordedAt as the API sends them', async () => {
+    mockNative.trackOnce.mockResolvedValue(
+      JSON.stringify({
+        user: {
+          userId: 'courier-118',
+          recordedAt: '2026-12-25T10:00:00.000Z',
+          lastSeenAt: '2026-12-25T10:00:02.000Z',
+          fraud: {
+            passed: true,
+            device: {
+              platform: 'ios',
+              verdict: 'passed',
+              attestedAt: '2026-12-25T09:00:00.000Z',
+              expiresAt: '2026-12-26T09:00:00.000Z',
+            },
+          },
+        },
+        events: [],
+      })
+    );
+    const r = await MapSocket.trackOnce();
+    expect(r.user?.recordedAt).toBe('2026-12-25T10:00:00.000Z');
+    expect(r.user?.fraud?.passed).toBe(true);
+    expect(r.user?.fraud?.device).toEqual({
+      platform: 'ios',
+      verdict: 'passed',
+      attestedAt: '2026-12-25T09:00:00.000Z',
+      expiresAt: '2026-12-26T09:00:00.000Z',
+    });
+  });
+
+  it('trackOnce accepts a user without fraud or a fraud object without device', async () => {
+    mockNative.trackOnce.mockResolvedValue(
+      JSON.stringify({ user: { userId: 'a' } })
+    );
+    expect((await MapSocket.trackOnce()).user?.fraud).toBeUndefined();
+    mockNative.trackOnce.mockResolvedValue(
+      JSON.stringify({ user: { userId: 'a', fraud: { passed: false } } })
+    );
+    const fraud = (await MapSocket.trackOnce()).user?.fraud;
+    expect(fraud?.passed).toBe(false);
+    expect(fraud?.device ?? null).toBeNull();
   });
 
   it('trackOnce fills missing arrays and nulls', async () => {

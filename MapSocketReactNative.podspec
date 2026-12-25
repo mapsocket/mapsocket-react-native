@@ -18,8 +18,8 @@ Pod::Spec.new do |s|
   s.swift_version = "5.9"
 
   # The MapSocket iOS SDK comes from GitHub (CocoaPods trunk is read-only), so the app's Podfile must say where:
-  #   pod 'MapSocket', :git => 'https://github.com/mapsocket/mapsocket-ios.git', :tag => '0.1.2'
-  s.dependency "MapSocket", "~> 0.1.2"
+  #   pod 'MapSocket', :git => 'https://github.com/mapsocket/mapsocket-ios.git', :tag => '0.2.0'
+  s.dependency "MapSocket", "~> 0.2.0"
 
   install_modules_dependencies(s)
 end

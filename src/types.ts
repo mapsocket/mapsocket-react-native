@@ -13,6 +13,26 @@ export interface MapSocketOptions {
   logLevel?: LogLevel;
   /** Per-request timeout in milliseconds. Default 10000. */
   timeoutMs?: number;
+  /**
+   * Device attestation for MapSocket's fraud checks. Default `false`: nothing changes until you turn it on.
+   *
+   * - iOS: Apple's App Attest. Add the **App Attest** capability in Xcode (entitlement
+   *   `com.apple.developer.devicecheck.appattest-environment`) and set your Team ID and bundle ID in the MapSocket
+   *   dashboard.
+   * - Android: Google Play Integrity. Link a Google Cloud project to the app in the Play Console, upload that
+   *   project's service account key and your package name in the MapSocket dashboard, and set `cloudProjectNumber`
+   *   if the app is distributed outside Google Play. Needs Android 7.0 (API 24) or later.
+   *
+   * It needs a paid plan. The native SDKs run it in the background, never delay tracking, and skip it silently where
+   * it can't run (iOS Simulator, Android emulators without the Play Store, older devices). The verdict comes back as
+   * `user.fraud.device` on track results.
+   */
+  attestation?: boolean;
+  /**
+   * Android only: the number of the Google Cloud project with the Play Integrity API, for apps distributed outside
+   * Google Play. Apps on Google Play use the project linked in the Play Console and leave it out. iOS ignores it.
+   */
+  cloudProjectNumber?: number;
 }
 
 /** Location permission. Android reports `denied` both before asking and after a refusal. */
@@ -170,8 +190,41 @@ export interface TrackedUser {
   country?: Region | null;
   state?: Region | null;
   metadata?: Metadata | null;
+  /** ISO-8601. The stored location's own time (the `recordedAt` it was sent with). */
+  recordedAt?: string | null;
+  /** ISO-8601. When MapSocket last received a fix for this user, by the server's clock. */
   lastSeenAt?: string | null;
   updatedAt?: string | null;
+  /** The fraud check on the user's last fix, when the API sends one. */
+  fraud?: UserFraud | null;
+  [key: string]: unknown;
+}
+
+/** Device attestation verdicts. Values the API adds later arrive as plain strings. */
+export type AttestationVerdict =
+  'passed' | 'failed' | 'unknown' | (string & {});
+
+/** `user.fraud.device`: the server's verdict on the device's last attestation. */
+export interface DeviceAttestation {
+  /** `ios` or `android`. */
+  platform?: 'ios' | 'android' | (string & {}) | null;
+  verdict: AttestationVerdict;
+  /** ISO-8601, when the verdict was made. */
+  attestedAt?: string | null;
+  /** ISO-8601, when the verdict stops counting; null when unknown. */
+  expiresAt?: string | null;
+  [key: string]: unknown;
+}
+
+/**
+ * `user.fraud` in a track result. With the publishable key the app uses, the API sends only `passed` and `device`;
+ * the score, signals and block state go to your server (secret key, webhooks). Both may be missing.
+ */
+export interface UserFraud {
+  /** Whether the fix passed the project's fraud checks. */
+  passed?: boolean | null;
+  /** The device's last attestation; null or missing when the device hasn't attested. */
+  device?: DeviceAttestation | null;
   [key: string]: unknown;
 }
 
