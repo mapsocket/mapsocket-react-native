@@ -11,27 +11,36 @@ import {
   toMapSocketError,
 } from './errors';
 import type {
+  CheckPoint,
   ContextResult,
   Coordinate,
+  ElevationProfile,
+  ElevationProfileOptions,
   ElevationResult,
   ElevationUnits,
   EventsPayload,
+  GeoEvent,
+  Geofence,
+  GeofenceCheckResult,
   LocationUpdate,
   MapSocketOptions,
   Metadata,
   PermissionStatus,
   Place,
+  PointCheckResult,
+  SearchGeofencesOptions,
   SearchPlacesOptions,
   TrackingOptions,
   TrackingPreset,
   TrackResult,
   TripOptions,
   TripResult,
+  TripStopEventData,
   TripUpdate,
 } from './types';
 
 /** SDK version, sent as `User-Agent: mapsocket-react-native/<version>` where the native SDK allows it. */
-export const VERSION = '0.1.2';
+export const VERSION = '0.2.0';
 export const USER_AGENT = `mapsocket-react-native/${VERSION}`;
 
 /** Native event names (internal). */
@@ -203,6 +212,38 @@ function checkMetadata(metadata: unknown, name = 'metadata'): void {
   }
 }
 
+function checkUnits(units: unknown): void {
+  if (units !== 'm' && units !== 'ft')
+    throw invalid("units must be 'm' or 'ft'.");
+}
+
+function checkStringList(value: unknown, name: string): void {
+  if (
+    value !== undefined &&
+    (!Array.isArray(value) || value.some((v) => typeof v !== 'string'))
+  ) {
+    throw invalid(`${name} must be an array of strings.`);
+  }
+}
+
+/** `GeoEvent.tripStop`: the typed `data` of trip stop events (the ones whose `data` has a `stop`). */
+function withTripStop(event: GeoEvent): GeoEvent {
+  const data = event?.data;
+  if (!isPlainObject(data)) return event;
+  const d = data as Record<string, unknown>;
+  if (!isPlainObject(d.stop)) return event;
+  const tripStop = {
+    stopIndex: d.stopIndex,
+    stopCount: d.stopCount,
+    stop: d.stop,
+  } as TripStopEventData;
+  return { ...event, tripStop };
+}
+
+function normalizeEvents(list: GeoEvent[] | undefined | null): GeoEvent[] {
+  return Array.isArray(list) ? list.map(withTripStop) : [];
+}
+
 let emitter: NativeEventEmitter | null = null;
 
 function eventEmitter(): NativeEventEmitter {
@@ -342,7 +383,7 @@ export const MapSocket = {
     const r = await callJson<Partial<TrackResult>>((n) => n.trackOnce());
     return {
       user: r.user ?? null,
-      events: r.events ?? [],
+      events: normalizeEvents(r.events),
       geofences: r.geofences ?? [],
       place: r.place ?? null,
       country: r.country ?? null,
@@ -403,7 +444,7 @@ export const MapSocket = {
         } else if (event === 'events') {
           const p = (value ?? {}) as Partial<EventsPayload>;
           (listener as MapSocketListeners['events'])({
-            events: p.events ?? [],
+            events: normalizeEvents(p.events),
             user: p.user ?? null,
           });
         } else {
@@ -469,8 +510,7 @@ export const MapSocket = {
       throw invalid('getElevation takes 1–100 points.');
     }
     points.forEach((p) => checkCoordinate(p?.latitude, p?.longitude));
-    if (units !== 'm' && units !== 'ft')
-      throw invalid("units must be 'm' or 'ft'.");
+    checkUnits(units);
     const plain = points.map((p) => ({
       latitude: p.latitude,
       longitude: p.longitude,
@@ -478,6 +518,182 @@ export const MapSocket = {
     return callJson<ElevationResult>((n) =>
       n.getElevation(JSON.stringify(plain), units)
     );
+  },
+
+  /**
+   * The elevation profile along a line: evenly spaced samples, the line's length, the lowest and highest point, and
+   * the total ascent and descent (`POST /v1/elevation/profile`; one API call, whatever the line's length).
+   *
+   * `line` is 2–1,000 points in order, or an encoded polyline (Google's encoding, such as a routing engine returns;
+   * 2–1,000 points, at most 20,000 characters, `precision` 5 or 6). Give at most one of `samples` and `spacing`.
+   */
+  async getElevationProfile(
+    line: Coordinate[] | string,
+    options: ElevationProfileOptions = {}
+  ): Promise<ElevationProfile> {
+    if (!isPlainObject(options)) throw invalid('options must be an object.');
+    const { samples, spacing, precision, units = 'm' } = options;
+    const request: Record<string, unknown> = {};
+    if (typeof line === 'string') {
+      if (line.length < 1 || line.length > 20000) {
+        throw invalid('polyline must be 1–20,000 characters.');
+      }
+      if (precision !== undefined && precision !== 5 && precision !== 6) {
+        throw invalid('precision must be 5 or 6.');
+      }
+      request.polyline = line;
+      if (precision !== undefined) request.precision = precision;
+    } else {
+      if (!Array.isArray(line) || line.length < 2 || line.length > 1000) {
+        throw invalid(
+          'getElevationProfile takes a line of 2–1,000 points or a polyline.'
+        );
+      }
+      if (precision !== undefined) {
+        throw invalid('precision is for a polyline only.');
+      }
+      line.forEach((p) => checkCoordinate(p?.latitude, p?.longitude));
+      request.line = line.map((p) => ({
+        latitude: p.latitude,
+        longitude: p.longitude,
+      }));
+    }
+    if (samples !== undefined && spacing !== undefined) {
+      throw invalid('Give samples or spacing, not both.');
+    }
+    if (
+      samples !== undefined &&
+      (!Number.isInteger(samples) || samples < 2 || samples > 100)
+    ) {
+      throw invalid('samples must be an integer, 2–100.');
+    }
+    if (spacing !== undefined && (!isFiniteNumber(spacing) || spacing < 1)) {
+      throw invalid('spacing must be at least 1 meter.');
+    }
+    checkUnits(units);
+    if (samples !== undefined) request.samples = samples;
+    if (spacing !== undefined) request.spacing = spacing;
+    request.units = units;
+    const r = await callJson<Partial<ElevationProfile>>((n) =>
+      n.getElevationProfile(JSON.stringify(request))
+    );
+    return {
+      units: r.units ?? units,
+      length: r.length ?? 0,
+      minElevation: r.minElevation ?? null,
+      maxElevation: r.maxElevation ?? null,
+      ascent: r.ascent ?? null,
+      descent: r.descent ?? null,
+      elevations: (r.elevations ?? []).map((e) => ({
+        ...e,
+        elevation: e.elevation ?? null,
+      })),
+    };
+  },
+
+  /**
+   * The project's geofences near a point, nearest first, each with its `distance` (meters to its edge, 0 inside).
+   * `GET /v1/search/geofences`. Doesn't track anyone or fire events.
+   */
+  async searchGeofences(
+    latitude: number,
+    longitude: number,
+    options: SearchGeofencesOptions = {}
+  ): Promise<Geofence[]> {
+    checkCoordinate(latitude, longitude);
+    if (!isPlainObject(options)) throw invalid('options must be an object.');
+    if (
+      options.radius !== undefined &&
+      (!isFiniteNumber(options.radius) || options.radius <= 0)
+    ) {
+      throw invalid('radius must be a positive number of meters.');
+    }
+    if (
+      options.limit !== undefined &&
+      (!Number.isInteger(options.limit) || options.limit < 1)
+    ) {
+      throw invalid('limit must be a positive integer.');
+    }
+    checkStringList(options.tags, 'tags');
+    const r = await callJson<Geofence[] | { geofences?: Geofence[] }>((n) =>
+      n.searchGeofences(latitude, longitude, JSON.stringify(compact(options)))
+    );
+    return Array.isArray(r) ? r : (r.geofences ?? []);
+  },
+
+  /**
+   * Which of the project's enabled geofences each of 1–1,000 points is inside (`POST /v1/geofences/check`), in the
+   * order of `points`. `tag` keeps only geofences with that tag. Doesn't track anyone or fire events.
+   */
+  async checkPoints(
+    points: CheckPoint[],
+    tag?: string
+  ): Promise<PointCheckResult[]> {
+    if (!Array.isArray(points) || points.length < 1 || points.length > 1000) {
+      throw invalid('checkPoints takes 1–1,000 points.');
+    }
+    const plain = points.map((p) => {
+      checkCoordinate(p?.latitude, p?.longitude);
+      if (
+        p.id !== undefined &&
+        p.id !== null &&
+        (typeof p.id !== 'string' || p.id.length > 128)
+      ) {
+        throw invalid('A point id must be a string of at most 128 characters.');
+      }
+      return compact({
+        id: p.id ?? undefined,
+        latitude: p.latitude,
+        longitude: p.longitude,
+      });
+    });
+    if (tag !== undefined && (typeof tag !== 'string' || tag === '')) {
+      throw invalid('tag must be a non-empty string.');
+    }
+    const r = await callJson<
+      Partial<PointCheckResult>[] | { results?: Partial<PointCheckResult>[] }
+    >((n) => n.checkPoints(JSON.stringify(plain), tag ?? null));
+    const results = Array.isArray(r) ? r : (r.results ?? []);
+    return results.map((p) => {
+      const geofences = p.geofences ?? [];
+      return {
+        id: p.id ?? null,
+        latitude: p.latitude as number,
+        longitude: p.longitude as number,
+        inside: p.inside ?? geofences.length > 0,
+        geofences,
+      };
+    });
+  },
+
+  /**
+   * Whether a point is inside one geofence, and how far it is from its edge
+   * (`GET /v1/geofences/{tag}/{externalId}/check`). It checks a disabled geofence too. Rejects 404 `not_found` when
+   * the project has no such geofence. Doesn't track anyone or fire events.
+   */
+  async checkGeofence(
+    tag: string,
+    externalId: string,
+    latitude: number,
+    longitude: number
+  ): Promise<GeofenceCheckResult> {
+    if (
+      typeof tag !== 'string' ||
+      tag === '' ||
+      typeof externalId !== 'string' ||
+      externalId === ''
+    ) {
+      throw invalid('tag and externalId are required.');
+    }
+    checkCoordinate(latitude, longitude);
+    const r = await callJson<Partial<GeofenceCheckResult>>((n) =>
+      n.checkGeofence(tag, externalId, latitude, longitude)
+    );
+    return {
+      inside: !!r.inside,
+      distance: r.distance ?? null,
+      geofence: r.geofence ?? null,
+    };
   },
 
   /** Starts a trip for the current user and remembers it as the active trip. */
@@ -540,7 +756,7 @@ function tripResult(r: Partial<TripResult>): TripResult {
       'The trip response has no trip.'
     );
   }
-  return { trip: r.trip, events: r.events ?? [] };
+  return { trip: r.trip, events: normalizeEvents(r.events) };
 }
 
 function normalizePermission(status: string): PermissionStatus {

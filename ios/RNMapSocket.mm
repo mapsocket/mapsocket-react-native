@@ -170,6 +170,40 @@ RCT_EXPORT_METHOD(getElevation:(NSString *)pointsJson
   [_impl getElevation:pointsJson units:units resolve:resolve reject:MSReject(reject)];
 }
 
+RCT_EXPORT_METHOD(getElevationProfile:(NSString *)requestJson
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
+{
+  [_impl getElevationProfile:requestJson resolve:resolve reject:MSReject(reject)];
+}
+
+RCT_EXPORT_METHOD(searchGeofences:(double)latitude
+                  longitude:(double)longitude
+                  optionsJson:(NSString *)optionsJson
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
+{
+  [_impl searchGeofences:latitude longitude:longitude optionsJson:optionsJson resolve:resolve reject:MSReject(reject)];
+}
+
+RCT_EXPORT_METHOD(checkPoints:(NSString *)pointsJson
+                  tag:(NSString *_Nullable)tag
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
+{
+  [_impl checkPoints:pointsJson tag:tag resolve:resolve reject:MSReject(reject)];
+}
+
+RCT_EXPORT_METHOD(checkGeofence:(NSString *)tag
+                  externalId:(NSString *)externalId
+                  latitude:(double)latitude
+                  longitude:(double)longitude
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject)
+{
+  [_impl checkGeofence:tag externalId:externalId latitude:latitude longitude:longitude resolve:resolve reject:MSReject(reject)];
+}
+
 RCT_EXPORT_METHOD(startTrip:(NSString *)optionsJson
                   resolve:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)

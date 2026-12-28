@@ -30,6 +30,21 @@ export interface Spec extends TurboModule {
     optionsJson: string
   ): Promise<string>;
   getElevation(pointsJson: string, units: string): Promise<string>;
+  /** `requestJson`: `{ line?: Coordinate[], polyline?, precision?, samples?, spacing?, units }`. */
+  getElevationProfile(requestJson: string): Promise<string>;
+
+  searchGeofences(
+    latitude: number,
+    longitude: number,
+    optionsJson: string
+  ): Promise<string>;
+  checkPoints(pointsJson: string, tag: string | null): Promise<string>;
+  checkGeofence(
+    tag: string,
+    externalId: string,
+    latitude: number,
+    longitude: number
+  ): Promise<string>;
 
   startTrip(optionsJson: string): Promise<string>;
   updateTrip(updateJson: string, tripId: string | null): Promise<string>;

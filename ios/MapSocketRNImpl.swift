@@ -191,6 +191,81 @@ public final class MapSocketRNImpl: NSObject {
         }
     }
 
+    @objc public func getElevationProfile(_ requestJson: String, resolve: @escaping Resolve, reject: @escaping Reject) {
+        runAsync(resolve, reject) {
+            let o = try Self.decode(ProfileInput.self, requestJson)
+            let sampling: ElevationProfileSampling?
+            switch (o.samples, o.spacing) {
+            case (.some, .some): throw Self.invalid("Give samples or spacing, not both.")
+            case (let n?, nil): sampling = .samples(n)
+            case (nil, let m?): sampling = .spacing(m)
+            case (nil, nil): sampling = nil
+            }
+            let u = ElevationUnits(rawValue: o.units ?? "m") ?? .meters
+            let profile: ElevationProfile
+            if let polyline = o.polyline {
+                profile = try await MapSocket.getElevationProfile(
+                    polyline: polyline,
+                    precision: o.precision,
+                    sampling: sampling,
+                    units: u
+                )
+            } else {
+                profile = try await MapSocket.getElevationProfile(o.line ?? [], sampling: sampling, units: u)
+            }
+            return try Self.encodeOrThrow(profile)
+        }
+    }
+
+    // MARK: Geofence search and checks
+
+    @objc public func searchGeofences(
+        _ latitude: Double,
+        longitude: Double,
+        optionsJson: String,
+        resolve: @escaping Resolve,
+        reject: @escaping Reject
+    ) {
+        runAsync(resolve, reject) {
+            let o = try Self.decode(GeofenceSearchInput.self, optionsJson)
+            let geofences = try await MapSocket.searchGeofences(
+                latitude: latitude,
+                longitude: longitude,
+                radius: o.radius,
+                tags: o.tags,
+                limit: o.limit
+            )
+            return try Self.encodeOrThrow(geofences)
+        }
+    }
+
+    @objc public func checkPoints(
+        _ pointsJson: String,
+        tag: String?,
+        resolve: @escaping Resolve,
+        reject: @escaping Reject
+    ) {
+        runAsync(resolve, reject) {
+            let points = try Self.decode([CheckPoint].self, pointsJson)
+            return try Self.encodeOrThrow(try await MapSocket.checkPoints(points, tag: tag))
+        }
+    }
+
+    @objc public func checkGeofence(
+        _ tag: String,
+        externalId: String,
+        latitude: Double,
+        longitude: Double,
+        resolve: @escaping Resolve,
+        reject: @escaping Reject
+    ) {
+        runAsync(resolve, reject) {
+            try Self.encodeOrThrow(
+                try await MapSocket.checkGeofence(tag: tag, externalId: externalId, latitude: latitude, longitude: longitude)
+            )
+        }
+    }
+
     // MARK: Trips
 
     @objc public func startTrip(_ optionsJson: String, resolve: @escaping Resolve, reject: @escaping Reject) {
@@ -421,6 +496,21 @@ public final class MapSocketRNImpl: NSObject {
         let limit: Int?
         let chains: [String]?
         let categories: [String]?
+    }
+
+    private struct ProfileInput: Decodable {
+        let line: [Coordinate]?
+        let polyline: String?
+        let precision: Int?
+        let samples: Int?
+        let spacing: Double?
+        let units: String?
+    }
+
+    private struct GeofenceSearchInput: Decodable {
+        let radius: Double?
+        let tags: [String]?
+        let limit: Int?
     }
 
     private struct TripInput: Decodable {
