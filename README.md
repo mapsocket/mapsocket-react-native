@@ -12,7 +12,9 @@ Features:
 
 - Background tracking with battery-aware presets: `efficient`, `responsive`, `continuous`
 - Geofence, place, country/state and trip events through `MapSocket.on('events', …)`
-- `trackOnce`, `getContext`, `searchPlaces`, `getElevation`, trips
+- `trackOnce`, `getContext`, `searchPlaces`, `getElevation`, `getElevationProfile`, trips (including trips with stops
+  planned by your server)
+- Stateless geofence lookups: `searchGeofences`, `checkPoints`, `checkGeofence`
 - One error type, `MapSocketError { status, code, message, retryAfter? }`
 - New Architecture (TurboModule) with an Old Architecture fallback. React Native 0.76+
 
@@ -31,10 +33,10 @@ pods in December 2026), so tell your `ios/Podfile` where it comes from. Put this
 `use_native_modules!`:
 
 ```ruby
-pod 'MapSocket', :git => 'https://github.com/mapsocket/mapsocket-ios.git', :tag => '0.1.2'
+pod 'MapSocket', :git => 'https://github.com/mapsocket/mapsocket-ios.git', :tag => '0.2.0'
 ```
 
-Then run `cd ios && pod install`.
+This package needs the iOS SDK 0.2.0 or later (its podspec depends on `MapSocket ~> 0.2.0`). Then run `cd ios && pod install`.
 
 Add these keys to `ios/<YourApp>/Info.plist`:
 
@@ -58,7 +60,7 @@ Add these keys to `ios/<YourApp>/Info.plist`:
 ### Android
 
 The MapSocket Android SDK isn't on Maven Central yet. It is consumed through [JitPack](https://jitpack.io), built
-from the GitHub tag (`com.github.mapsocket:mapsocket-android:v0.1.1`). Add the JitPack repository to your app's
+from the GitHub tag (`com.github.mapsocket:mapsocket-android:v0.2.0`). Add the JitPack repository to your app's
 `android/build.gradle`:
 
 ```groovy
@@ -77,8 +79,11 @@ To use a different build of the Android SDK, for example a local one published w
 repositories:
 
 ```properties
-mapsocketAndroidSdk=com.mapsocket:mapsocket-android:0.1.1
+mapsocketAndroidSdk=com.mapsocket:mapsocket-android:0.2.0
 ```
+
+An override must be the Android SDK 0.2.0 or later: this package calls its elevation profile, geofence search and
+geofence check APIs.
 
 **Permissions.** The SDK's manifest already declares `INTERNET`, `ACCESS_FINE_LOCATION`,
 `ACCESS_COARSE_LOCATION`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION`. Add
@@ -157,6 +162,28 @@ const context = await MapSocket.getContext(35.6812, 139.7671);
 const places = await MapSocket.searchPlaces(35.6812, 139.7671, { radius: 500, limit: 5 });
 const elevation = await MapSocket.getElevation([{ latitude: 35.3606, longitude: 138.7274 }], 'm');
 
+// Elevation profile along a line (or an encoded polyline, such as a routing engine returns)
+const profile = await MapSocket.getElevationProfile(
+  [
+    { latitude: 35.3606, longitude: 138.7274 },
+    { latitude: 35.3651, longitude: 138.7315 },
+  ],
+  { samples: 50 } // or { spacing: 25 } meters; default 100 samples. units: 'm' (default) or 'ft'
+);
+console.log(profile.length, profile.ascent, profile.descent, profile.elevations);
+await MapSocket.getElevationProfile('_p~iF~ps|U_ulLnnqC_mqNvxq`@', { precision: 5 });
+
+// Geofences near a point, nearest first, each with its distance (meters to its edge, 0 inside)
+const nearby = await MapSocket.searchGeofences(35.6812, 139.7671, { radius: 2000, tags: ['store'] });
+
+// Which geofences contain each point (1–1,000 points, one API call), and one geofence's check.
+// Neither tracks anyone or fires events.
+const results = await MapSocket.checkPoints(
+  [{ id: 'pickup', latitude: 35.6812, longitude: 139.7671 }, { latitude: 35.6586, longitude: 139.7454 }],
+  'zone' // optional tag
+);
+const { inside, distance } = await MapSocket.checkGeofence('store', '42', 35.6812, 139.7671);
+
 // Trips
 const { trip } = await MapSocket.startTrip({
   externalId: 'order-7',
@@ -166,6 +193,18 @@ const { trip } = await MapSocket.startTrip({
 });
 await MapSocket.updateTrip({ status: 'arrived' });
 await MapSocket.completeTrip(); // or cancelTrip(); both default to the active trip
+
+// Trips with stops are planned by your server (secret key); the app reads them
+const user = (await MapSocket.trackOnce()).user;
+const stops = user?.trip?.stops ?? [];
+const current = user?.trip?.currentStopIndex; // first stop still pending or approaching
+MapSocket.on('events', ({ events }) => {
+  for (const event of events) {
+    if (event.type === 'user.arrived_at_trip_stop') {
+      console.log(event.tripStop?.stopIndex, event.tripStop?.stopCount, event.tripStop?.stop.externalId);
+    }
+  }
+});
 
 // Errors
 try {
@@ -190,6 +229,10 @@ try {
 | `getContext(lat, lng)` | `Promise<ContextResult>` |
 | `searchPlaces(lat, lng, { radius?, limit?, chains?, categories? })` | `Promise<Place[]>` |
 | `getElevation(points, units = 'm')` | `Promise<ElevationResult>` |
+| `getElevationProfile(line \| polyline, { samples?, spacing?, precision?, units? })` | `Promise<ElevationProfile>` |
+| `searchGeofences(lat, lng, { radius?, tags?, limit? })` | `Promise<Geofence[]>` (each with `distance`) |
+| `checkPoints(points, tag?)` | `Promise<PointCheckResult[]>` (`id`, `latitude`, `longitude`, `inside`, `geofences`) |
+| `checkGeofence(tag, externalId, lat, lng)` | `Promise<GeofenceCheckResult>` (`inside`, `distance`, `geofence`) |
 | `startTrip(options)` / `updateTrip(update, tripId?)` / `completeTrip(tripId?)` / `cancelTrip(tripId?)` | `Promise<TripResult>` |
 | `getActiveTripId()` | `Promise<string \| null>` |
 
@@ -200,7 +243,19 @@ isn't installed). The native SDKs retry 429 `rate_limited`, 502/503/504 and netw
 
 Event types are strings such as `user.entered_geofence`, `user.exited_geofence`, `user.dwelled_in_geofence`,
 `user.entered_place`, `user.entered_region_country`, `user.approaching_trip_destination`,
-`user.arrived_at_trip_destination`. New types the API adds later arrive as plain strings.
+`user.arrived_at_trip_destination`, `user.approaching_trip_stop`, `user.arrived_at_trip_stop` and
+`user.failed_fraud_check`. New types the API adds later arrive as plain strings. Some events carry extra facts in
+`data`; for the trip stop events (and the `user.updated_trip` a skipped stop sends) this package also sets
+`event.tripStop` to `{ stopIndex, stopCount, stop }`.
+
+### Trips with stops and task ids
+
+A trip with stops, or one linked to your own project and task ids (`externalProjectId`, `externalTaskId`), needs a
+secret key, so start it from your server. The app sees it in `Trip` (from `updateTrip`, the trip events and
+`user.trip` after a track call): `stops` (each a `TripStop` with `index`, `externalId`, `location`, `status`, `eta`
+for the current stop…), `currentStopIndex`, `externalProjectId` and `externalTaskId`. With the app's publishable
+key, stops come without their `metadata`. Geofences linked to a task carry `externalProjectId` and `externalTaskId`
+too.
 
 ### Presets
 
@@ -215,8 +270,8 @@ Platform-only fields in custom options: `useSignificantLocationChanges` (iOS); `
 
 ### Platform differences
 
-- **User-Agent.** iOS requests are sent as `mapsocket-react-native/0.1.2`. The Android SDK 0.1.1 has no user-agent
-  option, so Android requests go out as `mapsocket-android/0.1.1`.
+- **User-Agent.** iOS requests are sent as `mapsocket-react-native/0.2.0`. The Android SDK has no user-agent option,
+  so Android requests go out as `mapsocket-android/0.2.0`.
 - **Permission status.** Android can't tell "not asked yet" from "denied": both report `denied`. On Android 11+
   asking for background location opens the system settings page, and the promise resolves when the user returns.
 - **Background events.** While the JS runtime isn't running (the app was killed and the OS woke it for a location),
@@ -230,15 +285,14 @@ call carries `latitude`, `longitude`, `accuracy`, `recordedAt`, `stopped` (stati
 state), `mocked` (the OS's mock / simulated-location flag), `deviceType`, `deviceOS`, `deviceMake`, `deviceModel`, a
 per-install `deviceId`, and your `description` and `metadata`.
 
-The native SDKs this package uses by default (iOS 0.1.2, Android 0.1.1) also send these device-reported fields:
+The native SDKs this package uses by default (iOS 0.2.0, Android 0.2.0) also send these device-reported fields:
 
 - `speed` (m/s) and `course` (degrees, 0–360) from the fix, left out when the OS reports them as unknown;
 - `emulator`: the iOS Simulator, or an Android emulator detected from `Build` fingerprint/model/hardware checks;
 - `rooted`: a best-effort jailbreak / root check.
 
 They only add to MapSocket's server-side fraud score. Nothing on the device is blocked or changes because of them,
-and they need no extra permissions. Apps that pin older native SDKs (a Podfile tag before `0.1.2`, or
-`mapsocketAndroidSdk` before v0.1.1) don't send them.
+and they need no extra permissions.
 
 ## Example app
 

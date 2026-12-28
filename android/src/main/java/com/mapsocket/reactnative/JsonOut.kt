@@ -1,10 +1,13 @@
 package com.mapsocket.reactnative
 
 import com.mapsocket.Coordinate
+import com.mapsocket.ElevationProfile
+import com.mapsocket.GeofenceCheckResult
 import com.mapsocket.GeofenceRef
 import com.mapsocket.LocationUpdate
 import com.mapsocket.MapSocketError
 import com.mapsocket.PlaceRef
+import com.mapsocket.PointCheckResult
 import com.mapsocket.RegionRef
 import com.mapsocket.TrackedUser
 import org.json.JSONArray
@@ -28,12 +31,18 @@ internal object JsonOut {
     c?.let { JSONObject().put("type", "Point").put("coordinates", JSONArray(listOf(it.longitude, it.latitude))) }
       ?: JSONObject.NULL
 
-  fun geofenceRef(g: GeofenceRef): JSONObject = JSONObject()
+  /**
+   * `externalProjectId` and `externalTaskId` only when the geofence has them (JSONObject.put drops a null), as the
+   * API sends them. Geofence check results carry no metadata.
+   */
+  fun geofenceRef(g: GeofenceRef, withMetadata: Boolean = true): JSONObject = JSONObject()
     .put("id", g.id)
     .put("tag", g.tag)
     .put("externalId", g.externalId)
+    .put("externalProjectId", g.externalProjectId)
+    .put("externalTaskId", g.externalTaskId)
     .put("description", g.description)
-    .put("metadata", JSONObject(g.metadata))
+    .apply { if (withMetadata) put("metadata", JSONObject(g.metadata)) }
 
   fun placeRef(p: PlaceRef?): Any = p?.let {
     JSONObject()
@@ -67,6 +76,39 @@ internal object JsonOut {
     .put("metadata", JSONObject(u.metadata))
     .put("lastSeenAt", orNull(u.lastSeenAt))
     .put("updatedAt", orNull(u.updatedAt))
+    .put("trip", u.trip?.let { JSONObject(it.rawJson) } ?: JSONObject.NULL)
+
+  fun elevationProfile(p: ElevationProfile): JSONObject = JSONObject()
+    .put("units", p.units.value)
+    .put("length", p.length)
+    .put("minElevation", orNull(p.minElevation))
+    .put("maxElevation", orNull(p.maxElevation))
+    .put("ascent", orNull(p.ascent))
+    .put("descent", orNull(p.descent))
+    .put(
+      "elevations",
+      JSONArray(
+        p.elevations.map {
+          JSONObject()
+            .put("latitude", it.latitude)
+            .put("longitude", it.longitude)
+            .put("distance", it.distance)
+            .put("elevation", orNull(it.elevation))
+        },
+      ),
+    )
+
+  fun pointCheck(r: PointCheckResult): JSONObject = JSONObject()
+    .put("id", orNull(r.id))
+    .put("latitude", r.latitude)
+    .put("longitude", r.longitude)
+    .put("inside", r.inside)
+    .put("geofences", JSONArray(r.geofences.map { geofenceRef(it, withMetadata = false) }))
+
+  fun geofenceCheck(r: GeofenceCheckResult): JSONObject = JSONObject()
+    .put("inside", r.inside)
+    .put("distance", orNull(r.distance))
+    .put("geofence", r.geofence?.let { geofenceRef(it, withMetadata = false) } ?: JSONObject.NULL)
 
   fun locationUpdate(u: LocationUpdate): JSONObject = JSONObject()
     .put(

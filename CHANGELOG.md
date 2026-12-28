@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+- Uses the MapSocket iOS SDK 0.2.0 (`:tag => '0.2.0'`; the pod dependency is now `~> 0.2.0`) and the MapSocket
+  Android SDK 0.2.0 (`com.github.mapsocket:mapsocket-android:v0.2.0`). Both are required: this release calls APIs
+  the 0.1.x native SDKs don't have, so a Podfile tag or `mapsocketAndroidSdk` override older than 0.2.0 no longer
+  builds.
+- `getElevationProfile(line | polyline, { samples?, spacing?, precision?, units? })`: elevations at evenly spaced
+  points along a line or an encoded polyline, with its length, min/max, ascent and descent
+  (`POST /v1/elevation/profile`).
+- `searchGeofences(lat, lng, { radius?, tags?, limit? })`: the project's geofences near a point, nearest first, each
+  with `distance` (`GET /v1/search/geofences`).
+- `checkPoints(points, tag?)`: which geofences contain each of 1–1,000 points (`POST /v1/geofences/check`).
+- `checkGeofence(tag, externalId, lat, lng)`: whether a point is inside one geofence, and its distance to the edge
+  (`GET /v1/geofences/{tag}/{externalId}/check`).
+- Types: `Trip.stops` (`TripStop`), `currentStopIndex`, `externalProjectId` and `externalTaskId`; `TrackedUser.trip`;
+  `GeoEvent.data`, a typed `GeoEvent.trip`, and `GeoEvent.tripStop` (`{ stopIndex, stopCount, stop }`, set by this
+  package on trip stop events); `Geofence.distance`; `externalProjectId` and `externalTaskId` on `Geofence` and
+  `GeofenceRef`; the event types `user.approaching_trip_stop`, `user.arrived_at_trip_stop` and
+  `user.failed_fraud_check`.
+- Android: `user.trip` is now included in the `on('events')` payload's user, and geofence refs there carry
+  `externalProjectId` / `externalTaskId`, matching iOS.
+
 ## 0.1.2 (2026-12-24)
 
 - Uses the MapSocket iOS SDK 0.1.2 (`:tag => '0.1.2'`; the pod dependency is now `~> 0.1.2`) and the MapSocket

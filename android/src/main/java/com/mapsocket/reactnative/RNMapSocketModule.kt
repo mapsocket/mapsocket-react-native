@@ -9,6 +9,7 @@ import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.facebook.react.modules.core.PermissionAwareActivity
 import com.facebook.react.modules.core.PermissionListener
+import com.mapsocket.CheckPoint
 import com.mapsocket.Coordinate
 import com.mapsocket.DesiredAccuracy
 import com.mapsocket.ElevationUnits
@@ -70,7 +71,7 @@ class RNMapSocketModule(reactContext: ReactApplicationContext) :
         ?.let { name -> LogLevel.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } }
         ?: defaults.logLevel,
       timeoutMillis = if (o.has("timeoutMs")) o.getDouble("timeoutMs").toInt() else defaults.timeoutMillis,
-      // `userAgent` is not configurable in the Android SDK 0.1.1: requests go out as mapsocket-android/<version>.
+      // `userAgent` is not configurable in the Android SDK: requests go out as mapsocket-android/<version>.
     )
     MapSocket.initialize(reactApplicationContext, publishableKey, options)
     promise.resolve(null)
@@ -203,11 +204,7 @@ class RNMapSocketModule(reactContext: ReactApplicationContext) :
 
   @ReactMethod
   override fun getElevation(pointsJson: String, units: String, promise: Promise) = launch(promise) {
-    val arr = JSONArray(pointsJson)
-    val points = (0 until arr.length()).map {
-      val p = arr.getJSONObject(it)
-      Coordinate(p.getDouble("latitude"), p.getDouble("longitude"))
-    }
+    val points = coordinates(JSONArray(pointsJson))
     val u = if (units == ElevationUnits.FEET.value) ElevationUnits.FEET else ElevationUnits.METERS
     val result = MapSocket.getElevation(points, u)
     val out = JSONObject()
@@ -224,6 +221,70 @@ class RNMapSocketModule(reactContext: ReactApplicationContext) :
         ),
       )
     promise.resolve(out.toString())
+  }
+
+  @ReactMethod
+  override fun getElevationProfile(requestJson: String, promise: Promise) = launch(promise) {
+    val o = JSONObject(requestJson)
+    val samples = if (o.has("samples")) o.getInt("samples") else null
+    val spacing = if (o.has("spacing")) o.getDouble("spacing") else null
+    val u = if (o.optStringOrNull("units") == ElevationUnits.FEET.value) ElevationUnits.FEET else ElevationUnits.METERS
+    val polyline = o.optStringOrNull("polyline")
+    val profile = if (polyline != null) {
+      MapSocket.getElevationProfile(
+        polyline = polyline,
+        precision = if (o.has("precision")) o.getInt("precision") else null,
+        samples = samples,
+        spacing = spacing,
+        units = u,
+      )
+    } else {
+      MapSocket.getElevationProfile(
+        line = coordinates(o.optJSONArray("line") ?: JSONArray()),
+        samples = samples,
+        spacing = spacing,
+        units = u,
+      )
+    }
+    promise.resolve(JsonOut.elevationProfile(profile).toString())
+  }
+
+  /* ---------------- geofence search and checks ---------------- */
+
+  @ReactMethod
+  override fun searchGeofences(latitude: Double, longitude: Double, optionsJson: String, promise: Promise) =
+    launch(promise) {
+      val o = JSONObject(optionsJson)
+      val geofences = MapSocket.searchGeofences(
+        latitude = latitude,
+        longitude = longitude,
+        radius = if (o.has("radius")) o.getDouble("radius") else null,
+        tags = o.optJSONArray("tags")?.toStringList(),
+        limit = if (o.has("limit")) o.getInt("limit") else null,
+      )
+      promise.resolve(geofences.joinToString(",", "[", "]") { it.rawJson })
+    }
+
+  @ReactMethod
+  override fun checkPoints(pointsJson: String, tag: String?, promise: Promise) = launch(promise) {
+    val arr = JSONArray(pointsJson)
+    val points = (0 until arr.length()).map {
+      val p = arr.getJSONObject(it)
+      CheckPoint(p.getDouble("latitude"), p.getDouble("longitude"), p.optStringOrNull("id"))
+    }
+    val results = MapSocket.checkPoints(points, tag)
+    promise.resolve(JSONArray(results.map(JsonOut::pointCheck)).toString())
+  }
+
+  @ReactMethod
+  override fun checkGeofence(
+    tag: String,
+    externalId: String,
+    latitude: Double,
+    longitude: Double,
+    promise: Promise,
+  ) = launch(promise) {
+    promise.resolve(JsonOut.geofenceCheck(MapSocket.checkGeofence(tag, externalId, latitude, longitude)).toString())
   }
 
   /* ---------------- trips ---------------- */
@@ -386,6 +447,11 @@ class RNMapSocketModule(reactContext: ReactApplicationContext) :
   }
 
   private fun invalid(message: String) = MapSocketError(0, MapSocketError.INVALID_REQUEST, message)
+
+  private fun coordinates(arr: JSONArray): List<Coordinate> = (0 until arr.length()).map {
+    val p = arr.getJSONObject(it)
+    Coordinate(p.getDouble("latitude"), p.getDouble("longitude"))
+  }
 
   companion object {
     const val NAME = NativeMapSocketSpec.NAME
