@@ -24,8 +24,8 @@ export interface MapSocketOptions {
    *   if the app is distributed outside Google Play. Needs Android 7.0 (API 24) or later.
    *
    * It isn't on the free Sandbox: it needs pay as you go. The native SDKs run it in the background, never delay
-   * tracking, and skip it silently where it can't run (iOS Simulator, Android emulators without the Play Store, older devices). The verdict comes back as
-   * `user.fraud.device` on track results.
+   * tracking, and skip it silently where it can't run (iOS Simulator, Android emulators without the Play Store, older
+   * devices). The verdict comes back as `user.fraud.device` on track results.
    */
   attestation?: boolean;
   /**
