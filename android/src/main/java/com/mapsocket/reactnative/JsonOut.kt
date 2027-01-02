@@ -74,9 +74,12 @@ internal object JsonOut {
     .put("country", region(u.country))
     .put("state", region(u.state))
     .put("metadata", JSONObject(u.metadata))
+    .put("recordedAt", orNull(u.recordedAt))
     .put("lastSeenAt", orNull(u.lastSeenAt))
     .put("updatedAt", orNull(u.updatedAt))
     .put("trip", u.trip?.let { JSONObject(it.rawJson) } ?: JSONObject.NULL)
+    // The API's own JSON, like `trip`: keeps verdicts and fields this package doesn't know, as trackOnce and iOS do.
+    .put("fraud", u.fraud?.let { JSONObject(it.rawJson) } ?: JSONObject.NULL)
 
   fun elevationProfile(p: ElevationProfile): JSONObject = JSONObject()
     .put("units", p.units.value)
