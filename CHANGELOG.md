@@ -1,8 +1,6 @@
 # Changelog
 
-## Unreleased
-
-Waits for the MapSocket iOS SDK 0.3.0 and Android SDK 0.3.0, which aren't released yet.
+## 0.3.0 (2027-01-02)
 
 - Uses the MapSocket iOS SDK 0.3.0 (`:tag => 'v0.3.0'`; the pod dependency is now `~> 0.3.0`) and the MapSocket
   Android SDK 0.3.0 (`com.github.mapsocket:mapsocket-android:v0.3.0`). Older native SDKs no longer build with this
@@ -20,7 +18,7 @@ Waits for the MapSocket iOS SDK 0.3.0 and Android SDK 0.3.0, which aren't releas
 - Android: `user.fraud` in `events` batches is the API's own JSON, as on `trackOnce()` and iOS, so verdicts and
   fields this package doesn't know arrive unchanged.
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-28)
 
 - Uses the MapSocket iOS SDK 0.2.0 (`:tag => '0.2.0'`; the pod dependency is now `~> 0.2.0`) and the MapSocket
   Android SDK 0.2.0 (`com.github.mapsocket:mapsocket-android:v0.2.0`). Both are required: this release calls APIs

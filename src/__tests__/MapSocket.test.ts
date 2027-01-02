@@ -99,9 +99,9 @@ describe('initialize', () => {
       baseUrl: 'https://api.example.test',
       logLevel: 'debug',
       timeoutMs: 5000,
-      userAgent: 'mapsocket-react-native/0.2.0',
+      userAgent: 'mapsocket-react-native/0.3.0',
     });
-    expect(USER_AGENT).toBe('mapsocket-react-native/0.2.0');
+    expect(USER_AGENT).toBe('mapsocket-react-native/0.3.0');
   });
 
   it('sends only the user agent when no options are given', async () => {
