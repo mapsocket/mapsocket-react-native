@@ -302,7 +302,7 @@ and they need no extra permissions. `speed`, `course`, `emulator` and `rooted` c
 
 Off by default. With `attestation: true`, the native SDKs prove to MapSocket that track calls come from your genuine
 app on a real device: Apple's App Attest on iOS, Google Play Integrity on Android. The verdict feeds MapSocket's fraud
-checks. It needs a paid plan.
+checks. It isn't on the free Sandbox: it needs pay as you go.
 
 ```ts
 await MapSocket.initialize('pk_live_example', { attestation: true });
